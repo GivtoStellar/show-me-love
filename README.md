@@ -1,12 +1,52 @@
 # show-me-love
 
-Small treats, real support.
+Small treats, real support, settled in USDC on Stellar.
 
-show-me-love lets a creator claim a link like `/@ada`, pick a small treat their supporters can buy them (a zobo, a coffee, a custom one), and get paid in USDT. Supporters pay by Roqqu payment link, the app credits the creator when Roqqu confirms, and the creator withdraws to a USDT wallet or a Nigerian bank account. Admins review early or bank withdrawals.
+show-me-love lets a Nigerian creator claim a link like `/@ada`, pick a small treat their supporters can buy them (a zobo, a coffee, a custom one), and get paid in dollars. Supporters pay the naira price in **USDC on Stellar**, with Freighter or any Stellar wallet, in about five seconds for a fraction of a cent. The app checks the payment on Stellar and credits the creator. They then withdraw to a USDT wallet or a Nigerian bank account.
+
+Built for the Stellar Buildathon 2026: Nigeria & Ghana. Live demo: https://show-me-love.vercel.app
+
+## Why Stellar
+
+Small tips only work when the fee is tiny and the payment is fast. A ₦1,500 zobo is about one dollar, so card fees and slow bank transfers eat most of it. A Stellar USDC payment costs a fraction of a cent and settles in one ledger close, so the supporter sees "thank you" almost immediately.
+
+## How the Stellar payment works
+
+1. The supporter picks a treat. The server stores a pending payment with a 20-character reference and the USD amount at the current naira rate.
+2. The page shows a **Stellar USDC** option with the platform's receiving account, the amount, and the reference as a **text memo**.
+3. The supporter pays with **Freighter** (the app builds and signs a Stellar payment in the browser) or sends from any wallet and pastes the transaction hash.
+4. The browser reports the hash to `POST /api/stellar/confirm`. The server does not trust it. It re-reads the transaction from **Horizon** and requires all of these: the transaction succeeded, the memo equals the order reference, a `payment` operation sends **USDC from the right issuer** to the platform account, and the amount covers the order.
+5. Only then is the payment marked successful and the creator's ledger credited, through the same code path as a Roqqu webhook. Each transaction hash is recorded once, so a replayed hash cannot credit twice.
+
+Code: [`src/lib/stellar.ts`](src/lib/stellar.ts) (config, verification), [`src/app/api/stellar/confirm/route.ts`](src/app/api/stellar/confirm/route.ts), [`src/components/StellarPay.tsx`](src/components/StellarPay.tsx) (Freighter flow), [`tests/stellar.test.ts`](tests/stellar.test.ts).
+
+### Testnet deployment
+
+| | |
+| --- | --- |
+| Network | Stellar testnet (`STELLAR_NETWORK=testnet`, the default) |
+| Receiving account | `GC4GUVPLGL572YUE7HK4VT5PJT5267YX5XAJFANHVLVPNSNSPTHTI5AV` (USDC trustline set) |
+| USDC issuer (Circle testnet) | `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5` |
+| Example verified payment | [`34f70660…a056833`](https://stellar.expert/explorer/testnet/tx/34f70660dcc4a68d7d02f9c7e327553613d2288d7ea59db66039babea3056833), 5 USDC with a reference memo |
+
+There is no smart contract. The integration uses classic Stellar payments, memos and Horizon.
+
+### Try it
+
+1. Install [Freighter](https://freighter.app) and switch it to **Testnet**.
+2. Fund the account at the Stellar Laboratory friendbot, add a USDC trustline for the issuer above, and get testnet USDC from [faucet.circle.com](https://faucet.circle.com).
+3. Open a creator page, choose a treat, and pick **Stellar USDC**.
+
+### Known limits
+
+- Testnet only for now. Mainnet needs `STELLAR_NETWORK=mainnet` and a funded mainnet account (about 2 XLM: the account reserve plus one trustline).
+- Stellar receipts arrive in the platform's Stellar account. Creator withdrawals are still paid from the Roqqu balance, so Stellar receipts need to be settled into it by hand.
+- Stellar is available for treat purchases. Goals and group support still use Roqqu checkout.
+- Supporters who pay from an exchange that cannot set a memo can't be matched automatically.
 
 ## Stack
 
-Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, Postgres (`postgres` driver), `jose` sessions, Roqqu API Service (RAS) for payments and payouts, Brevo for email, Vercel Blob for images, Vitest for tests, Playwright for the smoke script.
+Next.js 15 (App Router), React 19, TypeScript, Tailwind 3, Postgres (`postgres` driver), `jose` sessions, Stellar (`@stellar/stellar-sdk`, `@stellar/freighter-api`, Horizon) for USDC payments, Roqqu API Service (RAS) for naira payouts and the card/bank checkout fallback, Brevo for email, Vercel Blob for images, Vitest for tests, Playwright for the smoke script.
 
 ## Run it locally
 
@@ -97,6 +137,8 @@ Nothing has been pushed or deployed yet. When approved:
 | `PUBLIC_APP_URL` | the deployed origin, no trailing slash |
 | `RAS_MODE` | `test` first |
 | `RAS_TEST_KEY` | from the RAS dashboard (secret) |
+| `STELLAR_RECEIVER` | public key of the platform's Stellar account (needs a USDC trustline). Unset turns Stellar off |
+| `STELLAR_NETWORK` | `testnet` (default) or `mainnet` |
 | `RAS_LIVE_KEY`, `ALLOW_PRODUCTION_EXECUTION` | only when going live |
 | `BREVO_API_KEY`, `BREVO_SENDER` | email for codes and sign-in links (secret) |
 | `BLOB_READ_WRITE_TOKEN` | image uploads (secret) |
