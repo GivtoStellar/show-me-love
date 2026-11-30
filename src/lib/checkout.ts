@@ -5,6 +5,7 @@ import { ngnToUsdt } from "./money";
 import { expireIfStale } from "./payments";
 import { createPaymentLink } from "./ras";
 import { getRate } from "./rates";
+import { stellarPay, type StellarPay } from "./stellar";
 import { walletPay, type WalletPay } from "./walletPay";
 
 /** Safe to show to the supporter. */
@@ -29,7 +30,7 @@ export type CheckoutInput = {
 const MAX_NGN = 10_000_000;
 
 /** `wallet` is set when the supporter can pay the link's BEP20 address straight from their own wallet. */
-export type Checkout = { ref: string; url: string; wallet?: WalletPay | null };
+export type Checkout = { ref: string; url: string; wallet?: WalletPay | null; stellar?: StellarPay | null };
 
 /** Creates a pending payment row at the current rate, then the RAS link. Returns where to send the supporter. */
 export async function startCheckout(i: CheckoutInput): Promise<Checkout> {
@@ -71,10 +72,11 @@ export async function startCheckout(i: CheckoutInput): Promise<Checkout> {
 
   const base = (i.origin ?? process.env.PUBLIC_APP_URL ?? "").replace(/\/$/, "");
   const tail = goalId ? "&thanks=1" : "";
-  return attachLink(ref, {
+  const co = await attachLink(ref, {
     amountNgn: n, amountUsdt: usdt, name, email, base, successPath: `${i.successPath}?ref=${ref}${tail}`,
     cancelPath: goalId ? i.successPath : i.successPath.replace(/\/thanks$/, ""),
   });
+  return { ...co, stellar: stellarPay(ref, usdt) };
 }
 
 /** Creates the RAS link for a pending payment and stores it; a failure marks the payment failed. */
