@@ -8,6 +8,8 @@ create table if not exists users (
   role text not null default 'creator' check (role in ('creator','admin')),
   created_at timestamptz not null default now()
 );
+alter table users add column if not exists google_sub text;
+create unique index if not exists users_google_sub_idx on users(google_sub) where google_sub is not null;
 
 create table if not exists creators (
   user_id uuid primary key references users(id) on delete cascade,

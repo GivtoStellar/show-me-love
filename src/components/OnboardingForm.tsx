@@ -67,8 +67,7 @@ export function OnboardingForm({ treat: t0, username: u0 }: { treat: string; use
     const patch = { display_name: d.name.trim() || d.username, bio: d.bio.trim() || null, photo_url: d.photoUrl, unit_price_ngn: d.price };
     await fetch("/api/creator", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null);
     try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
-    router.push("/dashboard?welcome=1");
-    router.refresh();
+    router.replace("/dashboard?welcome=1");
   }
 
   function next(e: FormEvent) {
